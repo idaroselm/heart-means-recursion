@@ -91,7 +91,13 @@ Agents that read screenshots and GUIs put logos, icons and ads in their context,
 
 ## Interactive
 
-Open [`Interactive Component`](https://idaroselm.github.io/heart-means-recursion/interactive/Interactive%20Component.html) in any browser (no install). Class predicts each model's recursion rate, then sees the paper's value. Fallback if projection fails: the screenshots in `docs/fallback/` show each round's reveal.
+Open the [interactive page](https://idaroselm.github.io/heart-means-recursion/interactive/) in any browser (no install, works on a phone). It has three parts:
+
+1. **Predict the steering.** The class sees a symbol and a model and votes: toward recursion, no effect, or toward iteration. The reveal shows the paper's result and what the model says when asked directly, and a running score compares the class with the paper's human study (about 36%).
+2. **Noise lab.** Set a true baseline, a true effect and n, then simulate one experiment, 1,000 experiments, or 288 symbols at once. This is where the critique's simulation numbers (±0.3, 63%, top three about +0.30) come from.
+3. **Live run (optional).** Paste an Anthropic API key, pick a symbol, and run the paper's protocol on a current Claude model.
+
+Fallback if the live page fails: screenshots of each round in `docs/fallback/`.
 
 ## References
 
