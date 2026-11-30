@@ -2,7 +2,7 @@
 
 DS 5690 SOTA paper presentation. Paper: Tartaglini, Wu, Wiedemer, Wattenberg, Kim, Li, *A Heart Means Recursion: Exploring Visual Meaning and Communication in VLMs*, arXiv:2610.36449.
 
-**Presenters:** Ida Metiam and Benardicta Allotey (presenting Dec 1, 2026)  |  **Read in order:** 1 Problem, 2 How it works, 3 Results and critique, 4 Class question. Then try the [interactive](interactive/index.html).
+**Presenters:** Ida Metiam and Benardicta Allotey (presenting Dec 1, 2026)  |  **Read in order:** 1 Problem, 2 How it works, 3 Results and critique, 4 Class question. Then try the [interactive](https://idaroselm.github.io/heart-means-recursion/interactive/Interactive%20Component.html).
 
 ## Repository map
 
