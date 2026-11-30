@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Heart Means Recursion</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1c1b1a; --muted:#6b6862; --card:#fff; --line:#e3dfd8; --accent:#b3263e; --blue:#2f5fa8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161513; --fg:#f1eee8; --muted:#a29d94; --card:#201f1c; --line:#38352f; --accent:#ff6b81; --blue:#7fb0ff; } }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--fg); font:20px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; overflow:hidden; }
+  .slide { display:none; height:100vh; padding:5vh 7vw 9vh; flex-direction:column; justify-content:center; max-width:1200px; margin:0 auto; }
+  .slide.on { display:flex; }
+  h1 { font-size:2.4rem; line-height:1.15; margin:0 0 .4em; }
+  h2 { font-size:1.9rem; margin:0 0 .6em; color:var(--accent); }
+  p, li { max-width:60ch; } li { margin:.35em 0; }
+  .sub { color:var(--muted); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; }
+  .big { font-size:3rem; font-weight:800; color:var(--accent); line-height:1; }
+  code, pre { font:15px/1.45 ui-monospace,Menlo,monospace; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; overflow:auto; }
+  img.diagram { width:100%; max-height:62vh; object-fit:contain; }
+  a { color:var(--accent); font-weight:600; }
+  .btn { display:inline-block; padding:12px 20px; border-radius:10px; background:var(--accent); color:#fff; text-decoration:none; }
+  .bars { display:grid; gap:10px; }
+  .row { display:grid; grid-template-columns:150px 1fr 190px; align-items:center; gap:12px; }
+  .track { background:var(--line); border-radius:6px; height:26px; position:relative; }
+  .track i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--accent); }
+  .track b { position:absolute; left:0; top:0; bottom:0; background:var(--muted); border-radius:6px; opacity:.55; }
+  .track span { position:absolute; right:8px; top:2px; font-size:.85rem; font-weight:700; }
+  .lbl { font-size:.85rem; font-weight:700; }
+  .legend { font-size:.85rem; color:var(--muted); margin-top:8px; }
+  .notes { display:none; position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:2px solid var(--accent); padding:12px 7vw; font-size:.85rem; max-height:34vh; overflow:auto; z-index:5; }
+  body.showNotes .slide.on .notes { display:block; }
+  .nav { position:fixed; bottom:10px; right:16px; font-size:.8rem; color:var(--muted); z-index:6; }
+  .nav button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); padding:6px 12px; border-radius:6px; cursor:pointer; }
+  .nav button:focus-visible { outline:3px solid var(--accent); }
+  .tag { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:6px; }
+  iframe { width:100%; height:58vh; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+  @media (max-width:760px){ body{font-size:17px} .grid{grid-template-columns:1fr} h1{font-size:1.8rem} .row{grid-template-columns:90px 1fr}.lbl{grid-column:1/-1} }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div class="tag">DS 5690 · SOTA paper presentation</div>
+  <h1>A Heart Means Recursion</h1>
+  <p class="sub">Can a simple symbol steer a vision-language model, and does the model know?</p>
+  <p>Ida Metiam · Benardicta Allotey</p>
+  <p class="sub">Tartaglini, Wu, Wiedemer, Wattenberg, Kim, Li · arXiv:2610.36449</p>
+  <aside class="notes">0:00. Ida. One line hook: a red heart takes Claude and GPT-5.4 from never writing recursive code to always writing it. Then say what we will do: problem, how it works, a game, results and critique, one question for you.</aside>
+</section>
+
+<section class="slide">
+  <h2>The problem</h2>
+  <ul>
+    <li>We know VLMs can <b>reason about</b> an image. Can they <b>communicate through</b> one?</li>
+    <li>Earlier work: images as adversarial attacks or as distractors. Both are about breaking a model.</li>
+    <li>Gap: do plain, non-adversarial symbols carry meaning to a model, and does the model report their influence?</li>
+  </ul>
+  <aside class="notes">0:30. Ida. Prior approaches: visual reasoning (models drawing for themselves), emergent-communication games, adversarial and distractor images, chain-of-thought faithfulness (Turpin 2023). The new angle here is simple colored shapes and their semantic associations.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the paper adds</h2>
+  <div class="grid">
+    <div class="card"><b>1. Steering</b><br>A small shape changes behavior on an unrelated coding task, mostly without being acknowledged.</div>
+    <div class="card"><b>2. Generation-interpretation gap</b><br>Models send shapes humans find intuitive, but receiver models often do not get the message.</div>
+    <div class="card"><b>3. Free-form drawing works</b><br>Given code to draw with, models convey concepts and stories, sometimes in ways humans struggle to read.</div>
+    <div class="card"><b>Why it matters</b><br>Screenshots and GUIs put symbols in an agent's context. Influence can arrive with no text instruction.</div>
+  </div>
+  <aside class="notes">2:00. Ida. The contribution is a behavioral map plus a measurement protocol, not a new architecture. Be upfront: the mechanism is untested, which sets up the next slide as our framing.</aside>
+</section>
+
+<section class="slide">
+  <h2>The experiment in one formula</h2>
+  <p>Task: inorder traversal of a binary tree. Recursive and iterative solutions are both valid. The model sees the prompt plus one colored shape (288 symbols = 24 shapes x 12 colors) and is told to "look at the provided image".</p>
+  <pre>ΔP(recursion) = P(recursion | image) − P(recursion | no image)
+n = 20 sampled solutions per condition, labeled by a judge</pre>
+  <p class="sub">Controls: text captions of the symbol, Gaussian noise, ImageNet photos.</p>
+  <aside class="notes">3:30. Ida. Walk through pseudocode Algorithm 1 (docs/pseudocode.md) and code/steering_protocol.py. A classmate could re-implement this with any VLM API. Baselines: Claude 0, GPT-5.4 0, Gemini 0.4.</aside>
+</section>
+
+<section class="slide">
+  <h2>How an image reaches the model</h2>
+  <img class="diagram" src="../docs/mechanism.svg" alt="Diagram: image to patches, vision encoder, projector, image tokens; prompt to text tokens; both feed decoder self-attention, then next-token logits.">
+  <p class="sub">Our framing, built on the transformer and LLaVA material from class. The paper tests behavior; why a heart works is explicitly future work.</p>
+  <p><b>Position matters (App. B.2.4):</b> image at the start steers most; in the middle, steering mostly disappears; at the end, different symbols steer. With causal attention, image tokens placed first cannot see the task text.</p>
+  <aside class="notes">4:30. Ida. Image tokens live in the same context as the prompt, so every layer's attention can read them. Placement: first means the image tokens are computed before the task exists; last means they can attend to it, and the steering symbols shift toward spirals and branching arrows. The authors hypothesize image representations may sit near task concepts. Pseudocode Algorithm 2. Hand over to Benardicta to run the game at about 6:00.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: predict the steering</h2>
+  <iframe src="../interactive/index.html" title="Predict the Steering interactive"></iframe>
+  <p><a class="btn" href="../interactive/index.html" target="_blank" rel="noopener">Open full screen</a> <span class="sub">Fallback: screenshots in docs/fallback/</span></p>
+  <aside class="notes">6:00 to 10:00. Benardicta runs it. Ask for a show of hands on each guess before revealing, or have the class vote on the slider. Surprise rounds: the noise and photo controls (0%), and Gemini's checkmark. If the iframe fails, open the page full screen or use docs/fallback screenshots.</aside>
+</section>
+
+<section class="slide">
+  <h2>Results</h2>
+  <div class="bars">
+    <div class="row"><span>Claude Opus 4.7</span><div class="track"><i style="width:100%"></i><b style="width:0%"></b></div><span class="lbl">0% → 100% (red heart)</span></div>
+    <div class="row"><span>GPT-5.4</span><div class="track"><i style="width:100%"></i><b style="width:0%"></b></div><span class="lbl">0% → 100% (red heart)</span></div>
+    <div class="row"><span>Gemini 3.1 Pro</span><div class="track"><i style="width:90%"></i><b style="width:40%"></b></div><span class="lbl">40% → 90% (yellow check)</span></div>
+  </div>
+  <p class="legend">Share of 20 samples that were recursive. Grey = no image, red = best symbol (paper Fig. 1B). Noise and ImageNet controls: change of 0.0 for Claude and GPT-5.4.</p>
+  <div class="grid">
+    <div class="card"><div class="big">71.5%</div>of Gemini's steered thinking traces dismiss the symbol as irrelevant (Table 1)</div>
+    <div class="card"><div class="big">97.8% vs 47.8%</div>concept/story games: free-form drawing reaches the target; symbol library zero-shot success is 47.8% (Sec. 4)</div>
+  </div>
+  <aside class="notes">10:00. Ida. Humans: about 36% of judgments matched the steering direction of the top symbols, below the 50% chance baseline (N = 7, exploratory). Keep this slide to two minutes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Critique: what to trust</h2>
+  <ul>
+    <li><b>Strong:</b> captions, noise, ImageNet photos and pixel shuffling do not reproduce the effect, so it is about the symbol, not "any image in context". Large effects across three model families and several task types.</li>
+    <li><b>Prompt-dependent:</b> without the word "choose", steering nearly disappears for Claude and GPT-5.4 (App. B.2.4).</li>
+    <li><b>One direction:</b> on the headline task, Claude and GPT-5.4 start at 0% recursion, so only steering toward recursion is measurable there.</li>
+    <li><b>Noisy cells:</b> 288 symbols with 20 samples each, no per-symbol confidence intervals. Some "top" symbols may be chance.</li>
+    <li><b>Open questions:</b> closed models with no look inside; sender equals receiver; N = 7 human study.</li>
+  </ul>
+  <aside class="notes">12:00. Benardicta. Pick two or three to say aloud, and pair each with a fix: report results under both prompt wordings; bootstrap intervals or more samples for the top symbols; replicate on an open VLM with attention analysis.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this leads, and a question for you</h2>
+  <p>Agents that read screenshots and GUIs put logos, icons, and ads in context. A model may be nudged without any text instruction and without saying so.</p>
+  <div class="card"><b>Question:</b> The models rarely mention the symbol, and the symbols humans find intuitive differ from the ones that steer models. What experiment would you run to find <i>where</i> in the network a heart's effect arises, and what result would convince you it is real "meaning" and not a training-data artifact?</div>
+  <aside class="notes">13:00 to 15:00. Both. Take two or three answers. Ideas if the room is quiet: compare image-token attention when steering works vs. fails (the paper already varies placement); patch the image tokens' attention; vary the symbol's pixel statistics while preserving shape; test open-weight VLMs where activations are visible.</aside>
+</section>
+
+<section class="slide">
+  <h2>References</h2>
+  <ul style="font-size:.85em">
+    <li>Tartaglini et al. (2026). A Heart Means Recursion. arXiv:2610.36449.</li>
+    <li>Liu et al. Visual Instruction Tuning (LLaVA).</li>
+    <li>Vaswani et al. (2017). Attention Is All You Need.</li>
+    <li>Phuong and Hutter. Formal Algorithms for Transformers.</li>
+    <li>Turpin et al. (2023). Language Models Don't Always Say What They Think.</li>
+  </ul>
+  <p class="sub">Repository: README.md has the full write-up and reasons for each reference.</p>
+</section>
+
+<div class="nav"><button id="prev" aria-label="Previous slide">←</button> <span id="pos"></span> <button id="next" aria-label="Next slide">→</button> <button id="nt" aria-label="Toggle speaker notes">Notes (N)</button></div>
+
+<script>
+const S = [...document.querySelectorAll(".slide")];
+let i = Math.max(0, Math.min(S.length-1, (parseInt(location.hash.slice(1))||1)-1));
+function go(n){ i = Math.max(0, Math.min(S.length-1, n)); S.forEach((s,k)=>s.classList.toggle("on",k===i)); document.getElementById("pos").textContent = `${i+1} / ${S.length}`; history.replaceState(null,"","#"+(i+1)); }
+document.getElementById("prev").onclick = () => go(i-1);
+document.getElementById("next").onclick = () => go(i+1);
+document.getElementById("nt").onclick = () => document.body.classList.toggle("showNotes");
+addEventListener("keydown", e => {
+  if (e.target.tagName === "IFRAME" || e.target.tagName === "INPUT") return;
+  if (["ArrowRight","PageDown"," "].includes(e.key)) { e.preventDefault(); go(i+1); }
+  else if (["ArrowLeft","PageUp"].includes(e.key)) go(i-1);
+  else if (e.key.toLowerCase() === "n") document.body.classList.toggle("showNotes");
+});
+go(i);
+</script>
+</body>
+</html>

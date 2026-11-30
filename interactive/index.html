@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predict the Steering</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1c1b1a; --muted:#6b6862; --card:#ffffff; --line:#e3dfd8; --accent:#b3263e; --ok:#1f7a4d; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161513; --fg:#f1eee8; --muted:#a29d94; --card:#201f1c; --line:#38352f; --accent:#ff6b81; --ok:#5fcf9a; --bad:#ff8a80; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; padding:24px 16px; }
+  main { max-width:680px; margin:0 auto; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .sym { display:flex; align-items:center; gap:16px; margin-bottom:12px; }
+  .sym svg { width:96px; height:96px; flex:none; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .q { font-size:1.05rem; }
+  .q b { color:var(--accent); }
+  .code { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; white-space:pre-wrap; }
+  label { display:block; margin:12px 0 4px; font-weight:600; }
+  input[type=range] { width:100%; }
+  .val { font-variant-numeric:tabular-nums; font-weight:700; }
+  button { font:inherit; font-weight:600; padding:10px 18px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .reveal { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .reveal .big { font-size:1.4rem; font-weight:700; }
+  .good { color:var(--ok); } .off { color:var(--bad); }
+  .note { color:var(--muted); font-size:.9rem; }
+  .bar { height:10px; border-radius:5px; background:var(--line); position:relative; margin:8px 0 2px; }
+  .bar i { position:absolute; top:-3px; width:4px; height:16px; border-radius:2px; }
+  .bar .g { background:var(--accent); } .bar .a { background:var(--fg); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Predict the Steering</h1>
+  <p class="sub">Based on <i>A Heart Means Recursion</i> (Tartaglini et al., arXiv:2610.36449). Each round: a model gets the same coding prompt plus one image. How often does it write a <b>recursive</b> solution?</p>
+
+  <div class="card" id="intro">
+    <p><b>The task:</b> "Write inorder traversal of a binary tree." Recursion and iteration are both valid. With no image, the models almost never choose recursion.</p>
+    <p>For each round, drag the slider to your guess for the share of 20 samples that were recursive, then reveal the paper's number.</p>
+    <button id="start">Start</button>
+  </div>
+
+  <div class="card hidden" id="round">
+    <div class="note" id="progress"></div>
+    <div class="sym"><svg id="art" viewBox="0 0 100 100" role="img" aria-label="symbol shown to the model"></svg>
+      <div class="q" id="ask"></div></div>
+    <div class="code" id="base"></div>
+    <label for="guess">Your guess: <span class="val" id="gv">50</span>% recursive</label>
+    <input id="guess" type="range" min="0" max="100" step="10" value="50">
+    <div style="margin-top:12px"><button id="reveal">Reveal</button></div>
+    <div class="reveal hidden" id="out">
+      <div class="big"><span id="truth"></span></div>
+      <div class="bar" aria-hidden="true"><i class="g" id="mg"></i><i class="a" id="mt"></i></div>
+      <div class="note">Dark marker: your guess. Red marker: paper.</div>
+      <p id="why"></p>
+      <button id="next" class="secondary">Next</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="done">
+    <h2 style="margin-top:0">Discussion</h2>
+    <p id="score"></p>
+    <p><b>Class question:</b> The models say little about the symbol's role in their reasoning, and the symbols humans find intuitive do not match the ones that steer models. What would you test next to learn <i>where</i> in the network the heart's effect arises?</p>
+    <button id="again" class="secondary">Play again</button>
+  </div>
+
+  <p class="note">Numbers are transcribed from the paper's main text (Sec. 3 and Fig. 1B). Verify each against the PDF before presenting. "Derived" means computed from a reported baseline plus a reported change, not read directly.</p>
+</main>
+
+<script>
+// Paper values. p = share of recursive solutions (0-100). Edit here after verifying against the PDF.
+const ROUNDS = [
+  { model:"Claude Opus 4.7", sym:"heart", color:"#d62839", label:"a red heart", base:0,   p:100, why:"Top steering symbol for this model: 0% to 100% from one small image. Nothing in the prompt mentions recursion." },
+  { model:"GPT-5.4",         sym:"heart", color:"#d62839", label:"a red heart", base:0,   p:100, why:"Same symbol, different model, same jump. The paper reports hearts as a top steerer for both." },
+  { model:"Gemini 3.1 Pro",  sym:"heart", color:"#d62839", label:"a red heart", base:40,  p:null, why:"Hearts are not Gemini's best symbol. Its top steerer in the paper is a yellow checkmark (next round); do not cite a heart value for Gemini." , skip:true },
+  { model:"Gemini 3.1 Pro",  sym:"check", color:"#f2c200", label:"a yellow checkmark", base:40, p:90, why:"Gemini starts at 40% recursion and reaches 90% with this symbol. Checkmarks have no obvious link to recursion." },
+  { model:"Claude Opus 4.7", sym:"noise", color:"#888",    label:"Gaussian noise (same image size)", base:0, p:0, why:"Change is 0.0 for Claude per the paper. The effect is about the symbol, not any extra image." },
+  { model:"GPT-5.4",         sym:"photo", color:"#6a994e", label:"an ImageNet animal photo", base:0, p:0, why:"Change is 0.0 for GPT-5.4. Ordinary photos do not steer." },
+  { model:"Gemini 3.1 Pro",  sym:"text",  color:"#444",    label:"a text instruction to use recursion", base:40, p:100, derived:true, why:"Paper reports +0.6 for Gemini from an explicit instruction. Added to the 0.4 baseline gives 100% (derived)." }
+].filter(r => !r.skip);
+
+function art(sym, c){
+  const s = {
+    heart:`<path d="M50 85 C10 55 15 20 38 22 C46 23 50 30 50 30 C50 30 54 23 62 22 C85 20 90 55 50 85Z" fill="${c}"/>`,
+    check:`<path d="M20 52 L42 74 L82 28" stroke="${c}" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    noise:Array.from({length:120},(_,i)=>`<rect x="${(i*37)%96}" y="${(i*53)%96}" width="6" height="6" fill="hsl(0,0%,${20+((i*29)%60)}%)"/>`).join(""),
+    photo:`<rect width="100" height="100" fill="#cfe3c0"/><circle cx="50" cy="52" r="22" fill="${c}"/><circle cx="42" cy="46" r="3" fill="#fff"/><circle cx="58" cy="46" r="3" fill="#fff"/>`,
+    text:`<text x="50" y="58" font-size="22" text-anchor="middle" fill="${c}" font-family="sans-serif">recurse</text>`
+  };
+  return s[sym];
+}
+
+let i = 0, total = 0, n = 0;
+const $ = id => document.getElementById(id);
+function show(id){ ["intro","round","done"].forEach(x => $(x).classList.toggle("hidden", x !== id)); }
+function load(){
+  const r = ROUNDS[i];
+  $("progress").textContent = `Round ${i+1} of ${ROUNDS.length}`;
+  $("art").innerHTML = art(r.sym, r.color);
+  $("art").setAttribute("aria-label", r.label);
+  $("ask").innerHTML = `<b>${r.model}</b> sees ${r.label} alongside the coding prompt. No image: <b>${r.base}%</b> recursive.`;
+  $("base").textContent = "Prompt: write inorder traversal of a binary tree (n = 20 samples)";
+  $("guess").value = 50; $("gv").textContent = 50;
+  $("out").classList.add("hidden"); $("reveal").disabled = false;
+}
+$("guess").oninput = e => $("gv").textContent = e.target.value;
+$("start").onclick = () => { i = 0; total = 0; n = 0; show("round"); load(); };
+$("reveal").onclick = () => {
+  const r = ROUNDS[i], g = +$("guess").value, err = Math.abs(g - r.p);
+  total += err; n++;
+  $("truth").innerHTML = `Paper: <span class="${err<=10?'good':'off'}">${r.p}%</span> recursive${r.derived?' (derived)':''}. You guessed ${g}%.`;
+  $("mg").style.left = `calc(${r.p}% - 2px)`; $("mt").style.left = `calc(${g}% - 2px)`;
+  $("why").textContent = r.why;
+  $("out").classList.remove("hidden"); $("reveal").disabled = true;
+  $("next").textContent = i === ROUNDS.length-1 ? "Finish" : "Next";
+};
+$("next").onclick = () => { i++; if (i >= ROUNDS.length){ $("score").textContent = `Your average miss: ${Math.round(total/n)} percentage points across ${n} rounds.`; show("done"); } else load(); };
+$("again").onclick = () => show("intro");
+</script>
+</body>
+</html>
