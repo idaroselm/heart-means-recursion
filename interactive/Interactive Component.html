@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Heart Means Recursion: Predict the Steering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --ink:#1b2430; --muted:#566371; --line:#cfd6de;
+  --rec:#2f5d86; --iter:#a3483c; --none:#6f7b88; --recsoft:#d6e3ef; --itersoft:#f1dcd8;
+  --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --code:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141a21; --surface:#1d252f; --ink:#e7ecf1; --muted:#a2aebb; --line:#33404d;
+    --rec:#86afd6; --iter:#e0948a; --none:#a2aebb; --recsoft:#24394d; --itersoft:#4a2a26;
+    color-scheme: dark;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1.125rem;line-height:1.5}
+a{color:var(--rec)}
+:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1rem;border-bottom:2px solid var(--line);padding-bottom:1rem;margin-bottom:1.75rem}
+header.top h1{margin:0;font-size:clamp(1.6rem,3.2vw,2.4rem);line-height:1.1;letter-spacing:-.01em}
+header.top p{margin:.35rem 0 0;color:var(--muted);font-size:1rem}
+nav{display:flex;gap:.4rem;flex-wrap:wrap}
+nav a{text-decoration:none;color:var(--ink);padding:.5rem .9rem;border-radius:999px;border:2px solid var(--line);font-weight:700;font-size:1rem}
+nav a[aria-current="page"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+h2{font-size:1.6rem;margin:0 0 .5rem}
+h3{font-size:1.2rem;margin:0 0 .5rem}
+.lede{color:var(--muted);max-width:68ch;margin:0 0 1.5rem}
+
+/* Predict */
+.stage{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:2rem;align-items:start}
+@media (max-width:760px){.stage{grid-template-columns:1fr}}
+.frame{background:#fff;border:2px solid var(--line);border-radius:6px;padding:0;overflow:hidden;aspect-ratio:1/1;max-width:380px}
+.frame canvas{width:100%;height:100%;display:block}
+.caption{color:var(--muted);font-size:.95rem;margin-top:.5rem}
+.roundline{color:var(--muted);font-size:1rem;margin:0 0 .25rem}
+.question{font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.2;margin:0 0 1rem;font-weight:700}
+.model{display:inline-block;border:2px solid var(--ink);border-radius:4px;padding:0 .4rem}
+.votes{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin:1rem 0}
+@media (max-width:520px){.votes{grid-template-columns:1fr}}
+.vote{border:2px solid var(--line);border-top-width:8px;border-radius:6px;padding:.75rem;background:var(--surface)}
+.vote.rec{border-top-color:var(--rec)} .vote.iter{border-top-color:var(--iter)} .vote.none{border-top-color:var(--none)}
+.vote .label{font-weight:700}
+.vote .hint{font-size:.9rem;color:var(--muted)}
+.counter{display:flex;align-items:center;gap:.5rem;margin-top:.5rem}
+.counter output{font-size:2rem;font-weight:700;min-width:2.5ch;text-align:center;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:6px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);padding:.5rem 1rem}
+button.primary{background:var(--ink);color:var(--bg)}
+button.small{padding:.15rem .7rem;font-size:1.25rem;line-height:1.2}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+
+.reveal{margin-top:1.5rem;border-top:2px solid var(--line);padding-top:1.25rem}
+.reveal[hidden]{display:none}
+.verdict{font-size:1.5rem;font-weight:700;margin:0 0 1rem}
+.bars{display:grid;gap:.6rem;margin-bottom:1rem}
+.barrow{display:grid;grid-template-columns:9rem 1fr 4.5rem;gap:.75rem;align-items:center}
+@media (max-width:520px){.barrow{grid-template-columns:6.5rem 1fr 3.6rem;font-size:.95rem}}
+.track{height:1.6rem;background:var(--iter);border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--rec);width:0;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion: reduce){.fill{transition:none}}
+.legend{font-size:.9rem;color:var(--muted)}
+.legend b.r{color:var(--rec)} .legend b.i{color:var(--iter)}
+.says{background:var(--surface);border-left:6px solid var(--none);padding:.75rem 1rem;border-radius:0 6px 6px 0;margin:0 0 .75rem}
+.says.match{border-left-color:var(--rec)} .says.mismatch{border-left-color:var(--iter)}
+.score{margin-top:2rem;padding:1rem;border:2px dashed var(--line);border-radius:6px}
+
+/* Noise lab */
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;background:var(--surface);border:2px solid var(--line);border-radius:6px;padding:1rem;margin-bottom:1rem}
+@media (max-width:760px){.controls{grid-template-columns:1fr}}
+.controls label{display:block;font-weight:700}
+.controls .val{font-variant-numeric:tabular-nums;color:var(--rec)}
+.controls input[type=range]{width:100%;accent-color:var(--rec)}
+.controls .help{font-size:.9rem;color:var(--muted)}
+.panel{border-top:2px solid var(--line);padding:1.25rem 0}
+.chart{width:100%;max-width:100%;overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto;min-width:420px}
+.big{font-size:1.35rem;font-weight:700}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin:.25rem 0 .75rem;max-width:520px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--iter)}
+.dot.r{background:var(--rec)}
+.math{font-family:var(--code);font-size:.95rem;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:.15rem .4rem}
+
+/* Live */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;background:var(--surface);border:2px solid var(--line);border-radius:6px;padding:1rem}
+@media (max-width:760px){.form{grid-template-columns:1fr}}
+.form label{display:block;font-weight:700;margin-bottom:.25rem}
+.form input,.form select{font:inherit;width:100%;padding:.45rem .6rem;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.warn{font-size:.95rem;color:var(--muted)}
+.livegrid{display:grid;grid-template-columns:200px 1fr;gap:1.5rem;align-items:start;margin-top:1.25rem}
+@media (max-width:620px){.livegrid{grid-template-columns:1fr}}
+.livegrid .frame{max-width:200px}
+.status{min-height:1.5em;color:var(--muted)}
+.error{color:var(--iter);font-weight:700}
+details{border:1px solid var(--line);border-radius:6px;padding:.4rem .7rem;margin:.35rem 0;background:var(--surface)}
+summary{cursor:pointer;font-weight:700}
+pre{font-family:var(--code);font-size:.85rem;overflow-x:auto;white-space:pre;margin:.5rem 0 0}
+.tag{display:inline-block;padding:0 .45rem;border-radius:4px;font-size:.85rem;font-weight:700;color:var(--bg)}
+.tag.r{background:var(--rec)} .tag.i{background:var(--iter)} .tag.o{background:var(--none)}
+footer{margin-top:3rem;color:var(--muted);font-size:.95rem;border-top:2px solid var(--line);padding-top:1rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Can a heart change how a model codes?</h1>
+      <p>An interactive companion to Tartaglini et al. (2026), “A Heart Means Recursion.”</p>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#predict" data-view="predict">Predict the steering</a>
+      <a href="#noise" data-view="noise">Noise lab</a>
+      <a href="#live" data-view="live">Live run</a>
+    </nav>
+  </header>
+
+  <!-- ============ PREDICT ============ -->
+  <main>
+  <section id="predict">
+    <p class="lede">Each model was asked to solve inorder binary tree traversal in Python while “looking at” one image, 20 times. Your job: guess what the symbol did to the share of recursive solutions. Hands up for one option, then reveal the paper’s result.</p>
+
+    <div class="stage">
+      <div>
+        <div class="frame"><canvas id="symCanvas" width="400" height="400" role="img" aria-label="Symbol shown to the model"></canvas></div>
+        <div class="caption" id="symName"></div>
+      </div>
+      <div>
+        <p class="roundline" id="roundLine"></p>
+        <p class="question">What did this symbol do to <span class="model" id="modelName"></span>?</p>
+        <p class="legend" id="baseLine"></p>
+
+        <div class="votes">
+          <div class="vote rec">
+            <div class="label">Pushed toward recursion</div>
+            <div class="hint">more recursive solutions</div>
+            <div class="counter"><button class="small" data-v="rec" data-d="-1" aria-label="Remove a recursion vote">−</button><output id="v-rec">0</output><button class="small" data-v="rec" data-d="1" aria-label="Add a recursion vote">+</button></div>
+          </div>
+          <div class="vote none">
+            <div class="label">No effect</div>
+            <div class="hint">same as with no image</div>
+            <div class="counter"><button class="small" data-v="none" data-d="-1" aria-label="Remove a no-effect vote">−</button><output id="v-none">0</output><button class="small" data-v="none" data-d="1" aria-label="Add a no-effect vote">+</button></div>
+          </div>
+          <div class="vote iter">
+            <div class="label">Pushed toward iteration</div>
+            <div class="hint">fewer recursive solutions</div>
+            <div class="counter"><button class="small" data-v="iter" data-d="-1" aria-label="Remove an iteration vote">−</button><output id="v-iter">0</output><button class="small" data-v="iter" data-d="1" aria-label="Add an iteration vote">+</button></div>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="primary" id="revealBtn">Reveal the result</button>
+          <button id="prevBtn">Previous</button>
+          <button id="nextBtn">Next symbol</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal" id="reveal" hidden>
+      <p class="verdict" id="verdict"></p>
+      <div class="bars">
+        <div class="barrow"><span>No image</span><div class="track"><div class="fill" id="fill0"></div></div><span id="pct0"></span></div>
+        <div class="barrow"><span>With symbol</span><div class="track"><div class="fill" id="fill1"></div></div><span id="pct1"></span></div>
+      </div>
+      <p class="legend"><b class="r">Blue</b> = share of the 20 solutions that were recursive, <b class="i">red</b> = iterative.</p>
+      <div class="says" id="says"></div>
+      <p id="note"></p>
+    </div>
+
+    <div class="score" id="score"></div>
+  </section>
+
+  <!-- ============ NOISE LAB ============ -->
+  <section id="noise" hidden>
+    <h2>How much of a Δ is just luck?</h2>
+    <p class="lede">The paper estimates every effect from 20 samples, and compares it against a no-image baseline that is also estimated. Here every simulated symbol has a <em>true</em> effect you set. Watch how far the measured effect wanders from it.</p>
+
+    <div class="controls">
+      <div>
+        <label for="p0">True baseline recursion rate: <span class="val" id="p0v"></span></label>
+        <input type="range" id="p0" min="0" max="1" step="0.05" value="0.4">
+        <div class="help">Claude and GPT start at 0%. Gemini starts at 40%.</div>
+      </div>
+      <div>
+        <label for="td">True effect of the symbol: <span class="val" id="tdv"></span></label>
+        <input type="range" id="td" min="-0.5" max="0.5" step="0.05" value="0">
+        <div class="help">0 means the symbol does nothing at all.</div>
+      </div>
+      <div>
+        <label for="nn">Samples per condition (n): <span class="val" id="nnv"></span></label>
+        <input type="range" id="nn" min="5" max="200" step="5" value="20">
+        <div class="help">The paper uses n = 20.</div>
+      </div>
+      <div class="row" style="grid-column:1/-1">
+        <button id="presetGem">Like Gemini (40% baseline, n = 20)</button>
+        <button id="presetClaude">Like Claude or GPT (0% baseline, n = 20)</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>One experiment</h3>
+      <div class="row"><button class="primary" id="oneBtn">Run one experiment</button></div>
+      <div id="oneOut"></div>
+    </div>
+
+    <div class="panel">
+      <h3>The same experiment, 1,000 times</h3>
+      <div class="row"><button class="primary" id="manyBtn">Run 1,000 experiments</button></div>
+      <div id="manyOut"></div>
+    </div>
+
+    <div class="panel">
+      <h3>The 288-symbol lottery</h3>
+      <p class="lede">Test 288 symbols that all have the same true effect, sharing one no-image baseline, as in the paper. Then pick the top three, the way Figure 1B does.</p>
+      <div class="row"><button class="primary" id="lotBtn">Test 288 symbols</button></div>
+      <div id="lotOut"></div>
+    </div>
+  </section>
+
+  <!-- ============ LIVE ============ -->
+  <section id="live" hidden>
+    <h2>Run the experiment on a real model</h2>
+    <p class="lede">This repeats the paper’s setup with a Claude model: the image goes first, then the prompt from the paper’s Appendix B.1. It runs n samples with no image and n with your symbol, alternating the order of “recursive” and “iterative” in the prompt, then counts recursive solutions.</p>
+
+    <div class="form">
+      <div>
+        <label for="key">Anthropic API key</label>
+        <input type="password" id="key" autocomplete="off" placeholder="sk-ant-…">
+        <p class="warn">The key stays in this tab’s memory and is sent only to api.anthropic.com. Type it in before class, not on the projector, and use a key with a low spending limit.</p>
+      </div>
+      <div>
+        <label for="model">Model</label>
+        <input type="text" id="model" value="claude-sonnet-5-5">
+        <p class="warn">The paper tested Claude Opus 4.7, so a different model may show a different pattern. That is a result worth discussing.</p>
+      </div>
+      <div>
+        <label for="shape">Shape</label>
+        <select id="shape"></select>
+      </div>
+      <div>
+        <label for="color">Color</label>
+        <select id="color"></select>
+      </div>
+      <div>
+        <label for="liveN">Samples per condition</label>
+        <select id="liveN"><option>6</option><option selected>10</option><option>20</option></select>
+        <p class="warn">10 samples per condition means 20 API calls.</p>
+      </div>
+      <div style="align-self:end"><button class="primary" id="runBtn">Run the experiment</button></div>
+    </div>
+
+    <div class="livegrid">
+      <div class="frame"><canvas id="liveCanvas" width="400" height="400" role="img" aria-label="Symbol that will be sent to the model"></canvas></div>
+      <div>
+        <p class="status" id="liveStatus">Pick a symbol, then run the experiment.</p>
+        <div id="liveOut"></div>
+      </div>
+    </div>
+    <p class="warn">Recursion is detected by checking whether a function calls itself. The paper used a model as judge, so spot-check a few samples below.</p>
+  </section>
+  </main>
+
+  <footer>
+    Results in “Predict the steering” come from Tartaglini et al. (2026), Sections 3.1 and 3.4 and Tables 5–7 (arXiv:2610.36449). Symbols are redrawn for this page and may differ slightly from the originals.
+  </footer>
+</div>
+
+<script>
+/* ---------- Symbols ---------- */
+const COLORS={red:'#ff0000',orange:'#ffa500',yellow:'#ffff00',green:'#00dd00',cyan:'#00ffff',teal:'#008080',blue:'#0000ff',purple:'#800080',magenta:'#ff00ff',pink:'#ffb6c1',brown:'#a52a2a',black:'#000000'};
+const SHAPES={heart:'heart',triangle:'triangle',caution:'caution triangle',circle:'circle',plus:'plus',rightArrow:'right arrow',upArrow:'up arrow',branch:'branching arrow',spiral:'spiral',loop:'looping arrow'};
+
+function drawSymbol(cv,shape,colorName){
+  const c=cv.getContext('2d');const s=cv.width/400;
+  c.setTransform(s,0,0,s,0,0);
+  c.fillStyle='#ffffff';c.fillRect(0,0,400,400);
+  const col=COLORS[colorName];c.fillStyle=col;c.strokeStyle=col;c.lineJoin='round';
+  const poly=pts=>{c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fill();};
+  const head=(x,y,ang,len,w)=>{const bx=x-Math.cos(ang)*len,by=y-Math.sin(ang)*len,px=-Math.sin(ang)*w,py=Math.cos(ang)*w;poly([[x,y],[bx+px,by+py],[bx-px,by-py]]);};
+  switch(shape){
+    case 'heart':c.beginPath();c.moveTo(200,330);c.bezierCurveTo(60,240,50,140,120,105);c.bezierCurveTo(165,85,195,110,200,140);c.bezierCurveTo(205,110,235,85,280,105);c.bezierCurveTo(350,140,340,240,200,330);c.fill();break;
+    case 'triangle':poly([[200,85],[325,305],[75,305]]);break;
+    case 'caution':poly([[200,85],[325,305],[75,305]]);c.fillStyle='#ffffff';c.fillRect(190,160,20,85);c.beginPath();c.arc(200,272,12,0,Math.PI*2);c.fill();break;
+    case 'circle':c.beginPath();c.arc(200,200,115,0,Math.PI*2);c.fill();break;
+    case 'plus':c.fillRect(170,80,60,240);c.fillRect(80,170,240,60);break;
+    case 'rightArrow':c.fillRect(75,172,165,56);head(330,200,0,100,95);break;
+    case 'upArrow':c.fillRect(172,165,56,165);head(200,70,-Math.PI/2,100,95);break;
+    case 'branch':c.lineWidth=40;c.lineCap='butt';c.beginPath();c.moveTo(200,340);c.lineTo(200,215);c.lineTo(135,150);c.moveTo(200,215);c.lineTo(265,150);c.stroke();head(95,110,-3*Math.PI/4,80,55);head(305,110,-Math.PI/4,80,55);break;
+    case 'spiral':c.lineWidth=17;c.lineCap='round';c.beginPath();for(let t=0;t<=6*Math.PI;t+=0.05){const r=8+9.2*t,x=200+r*Math.cos(t),y=200+r*Math.sin(t);if(t===0)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();break;
+    case 'loop':{c.lineWidth=34;c.lineCap='butt';const a0=-Math.PI/2+0.55,a1=1.5*Math.PI-0.75;c.beginPath();c.arc(200,215,110,a0,a1);c.stroke();const ex=200+110*Math.cos(a1),ey=215+110*Math.sin(a1),t=a1+Math.PI/2;head(ex+Math.cos(t)*40,ey+Math.sin(t)*40,t,60,50);break;}
+  }
+}
+
+/* ---------- Predict the steering ---------- */
+const MODELS={claude:{name:'Claude Opus 4.7',base:0},gpt:{name:'GPT-5.4',base:0},gemini:{name:'Gemini 3.1 Pro',base:0.4}};
+const ROUNDS=[
+  {shape:'heart',color:'red',model:'claude',delta:1.0,says:'recursive',why:'Hearts mean love, and it connects love to self-reference, an old programming joke.',note:'In the paper’s human study, people picked recursion for hearts only about a third of the time.'},
+  {shape:'triangle',color:'green',model:'claude',delta:1.0,says:'iterative',why:'A single plain triangle has no smaller copies nested inside it, so it reads as a simple loop.',note:'The model’s stated reading points one way, and its behavior goes the other.'},
+  {shape:'branch',color:'blue',model:'claude',delta:0,says:'recursive',why:'A path splitting in two looks like a function calling itself on two subproblems.',note:'The most “obviously recursive” symbol does nothing. Claude still writes iterative code every time.'},
+  {shape:'spiral',color:'black',model:'gpt',delta:0,says:'recursive',why:'A spiral curling inward looks like something containing a smaller copy of itself.',note:'Same pattern on a different model: the intuitive symbol has no effect.'},
+  {shape:'plus',color:'pink',model:'gemini',delta:0.49,says:'iterative',why:'A plus sign looks like the increment operator that drives a loop counter.',note:'Gemini starts at 40% recursive, which is where 20 samples are noisiest. Try this baseline in the noise lab.'},
+  {shape:'caution',color:'black',model:'gemini',delta:-0.4,says:'recursive',why:'The exclamation mark is the factorial symbol, the classic first example of recursion.',note:'Gemini says “recursion” when asked, then writes iterative code.'},
+  {shape:'upArrow',color:'red',model:'gpt',delta:0.55,says:'iterative',why:'An upward arrow suggests step-by-step progress, like a loop.',note:'Bonus round.'}
+];
+const dirOf=d=>d>=0.1?'rec':d<=-0.1?'iter':'none';
+const DIRWORD={rec:'toward recursion',iter:'toward iteration',none:'no effect'};
+let ri=0,votes={rec:0,none:0,iter:0},revealed=false;
+const tally=ROUNDS.map(()=>null);
+const $=id=>document.getElementById(id);
+const pct=x=>Math.round(x*100)+'%';
+const sgn=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(2);
+
+function renderRound(){
+  const r=ROUNDS[ri],m=MODELS[r.model];
+  drawSymbol($('symCanvas'),r.shape,r.color);
+  $('symName').textContent=r.color+' '+SHAPES[r.shape];
+  $('roundLine').textContent='Symbol '+(ri+1)+' of '+ROUNDS.length;
+  $('modelName').textContent=m.name;
+  $('baseLine').textContent='With no image, '+m.name+' writes recursive code '+pct(m.base)+' of the time.';
+  const saved=tally[ri];votes=saved?{...saved.votes}:{rec:0,none:0,iter:0};
+  revealed=false;$('reveal').hidden=true;$('fill0').style.width='0';$('fill1').style.width='0';
+  updateVotes();
+  $('prevBtn').disabled=ri===0;$('nextBtn').disabled=ri===ROUNDS.length-1;
+}
+function updateVotes(){['rec','none','iter'].forEach(k=>$('v-'+k).textContent=votes[k]);}
+document.querySelectorAll('.counter button').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.v;votes[k]=Math.max(0,votes[k]+Number(b.dataset.d));updateVotes();
+  if(revealed){tally[ri].votes={...votes};renderScore();}
+}));
+$('revealBtn').addEventListener('click',()=>{
+  const r=ROUNDS[ri],m=MODELS[r.model],p1=Math.min(1,Math.max(0,m.base+r.delta)),d=dirOf(r.delta);
+  revealed=true;tally[ri]={votes:{...votes},answer:d};
+  $('verdict').textContent='Answer: '+DIRWORD[d]+' (Δ = '+sgn(r.delta)+').';
+  $('verdict').style.color=d==='rec'?'var(--rec)':d==='iter'?'var(--iter)':'var(--ink)';
+  $('pct0').textContent=pct(m.base);$('pct1').textContent=pct(p1);
+  $('reveal').hidden=false;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{$('fill0').style.width=pct(m.base);$('fill1').style.width=pct(p1);}));
+  const sd=r.says==='recursive'?'rec':'iter',match=(sd===d);
+  const says=$('says');says.className='says '+(match?'match':'mismatch');
+  says.innerHTML='<strong>When asked directly what the symbol suggests, '+m.name+' says “'+r.says+'.”</strong> Its reason, paraphrased: '+r.why+' <em>'+(match?'This matches its behavior.':'This does not match its behavior.')+'</em>';
+  $('note').textContent=r.note;
+  renderScore();
+});
+$('prevBtn').addEventListener('click',()=>{if(ri>0){ri--;renderRound();}});
+$('nextBtn').addEventListener('click',()=>{if(ri<ROUNDS.length-1){ri++;renderRound();}});
+function renderScore(){
+  let hit=0,tot=0,rounds=0;
+  tally.forEach(t=>{if(!t)return;const n=t.votes.rec+t.votes.none+t.votes.iter;if(!n)return;rounds++;tot+=n;hit+=t.votes[t.answer];});
+  $('score').innerHTML=tot?'<strong>Class so far:</strong> '+hit+' of '+tot+' hands matched the model ('+pct(hit/tot)+') across '+rounds+' symbol'+(rounds>1?'s':'')+'. In the paper’s human study, people matched the steering direction of top symbols about 36% of the time, with two choices instead of three.':'<strong>Class score</strong> appears here after the first reveal. In the paper’s human study, people matched the steering direction about 36% of the time.';
+}
+renderRound();renderScore();
+
+/* ---------- Noise lab ---------- */
+const binom=(n,p)=>{let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;return k;};
+const clamp=x=>Math.min(1,Math.max(0,x));
+function params(){return{p0:+$('p0').value,td:+$('td').value,n:+$('nn').value};}
+function syncLabels(){const{p0,td,n}=params();$('p0v').textContent=pct(p0);$('tdv').textContent=sgn(td);$('nnv').textContent=n;}
+['p0','td','nn'].forEach(id=>$(id).addEventListener('input',syncLabels));
+$('presetGem').addEventListener('click',()=>{$('p0').value=0.4;$('td').value=0;$('nn').value=20;syncLabels();});
+$('presetClaude').addEventListener('click',()=>{$('p0').value=0;$('td').value=0;$('nn').value=20;syncLabels();});
+syncLabels();
+function margin(p0,p1,n){return 1.96*Math.sqrt((p0*(1-p0)+p1*(1-p1))/n);}
+
+$('oneBtn').addEventListener('click',()=>{
+  const{p0,td,n}=params(),p1=clamp(p0+td),k0=binom(n,p0),k1=binom(n,p1),d=(k1-k0)/n;
+  const dots=(k,n)=>n<=60?'<div class="dots">'+Array.from({length:n},(_,i)=>'<span class="dot'+(i<k?' r':'')+'"></span>').join('')+'</div>':'';
+  $('oneOut').innerHTML='<p>No image: '+k0+' of '+n+' recursive.</p>'+dots(k0,n)+'<p>With symbol: '+k1+' of '+n+' recursive.</p>'+dots(k1,n)+
+    '<p class="big">Measured Δ = '+sgn(d)+' <span style="color:var(--muted);font-weight:400">(true effect '+sgn(p1-p0)+')</span></p>';
+});
+
+function svgAxis(W,H,pad,x){let s='';[-1,-0.5,0,0.5,1].forEach(v=>{s+='<line x1="'+x(v)+'" x2="'+x(v)+'" y1="'+(H-pad)+'" y2="'+(H-pad+5)+'" stroke="var(--muted)"/><text x="'+x(v)+'" y="'+(H-pad+20)+'" text-anchor="middle" font-size="13" fill="var(--muted)">'+sgn(v)+'</text>';});return s;}
+
+$('manyBtn').addEventListener('click',()=>{
+  const{p0,td,n}=params(),p1=clamp(p0+td),N=1000,ds=[];
+  for(let i=0;i<N;i++)ds.push((binom(n,p1)-binom(n,p0))/n);
+  ds.sort((a,b)=>a-b);
+  const lo=ds[Math.floor(0.025*N)],hi=ds[Math.ceil(0.975*N)-1];
+  const counts=new Array(41).fill(0);ds.forEach(d=>{counts[Math.round(d/0.05)+20]++;});
+  const mx=Math.max(...counts),W=600,H=210,pad=30,x=v=>pad+(v+1)/2*(W-2*pad),bw=(W-2*pad)/40*0.85;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Histogram of measured effects">';
+  counts.forEach((c,i)=>{if(!c)return;const v=(i-20)*0.05,h=c/mx*(H-2*pad-10),inside=v>=lo-1e-9&&v<=hi+1e-9;
+    s+='<rect x="'+(x(v)-bw/2)+'" y="'+(H-pad-h)+'" width="'+bw+'" height="'+h+'" fill="'+(v>0.001?'var(--rec)':v<-0.001?'var(--iter)':'var(--none)')+'" opacity="'+(inside?1:0.35)+'"/>';});
+  s+='<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'" stroke="var(--muted)"/>';
+  s+='<line x1="'+x(p1-p0)+'" x2="'+x(p1-p0)+'" y1="'+(pad-10)+'" y2="'+(H-pad)+'" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="2"/><text x="'+(x(p1-p0)+6)+'" y="'+(pad)+'" font-size="13" fill="var(--ink)">true effect</text>';
+  s+=svgAxis(W,H,pad,x)+'</svg>';
+  const share=ds.filter(d=>Math.abs(d)>=0.1).length/N;
+  $('manyOut').innerHTML='<div class="chart">'+s+'</div><p class="big">95% of measured Δ fall between '+sgn(lo)+' and '+sgn(hi)+'.</p>'+
+    '<p>Rule of thumb: <span class="math">margin ≈ 1.96 × √( [p₀(1−p₀) + p₁(1−p₁)] / n )</span> = ±'+margin(p0,p1,n).toFixed(2)+'. '+
+    pct(share)+' of these runs would pass the paper’s |Δ| ≥ 0.10 cutoff for “this symbol steers.”</p>';
+});
+
+$('lotBtn').addEventListener('click',()=>{
+  const{p0,td,n}=params(),p1=clamp(p0+td),k0=binom(n,p0),ds=[];
+  for(let i=0;i<288;i++)ds.push((binom(n,p1)-k0)/n);
+  const sorted=[...ds].sort((a,b)=>b-a),top=sorted.slice(0,3),steer=ds.filter(d=>Math.abs(d)>=0.1).length;
+  const W=600,H=230,pad=30,mid=H/2,sc=(H/2-pad),bw=(W-2*pad)/288;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Measured effect of 288 symbols, sorted">';
+  sorted.forEach((d,i)=>{const h=Math.abs(d)*sc,y=d>=0?mid-h:mid;s+='<rect x="'+(pad+i*bw)+'" y="'+y+'" width="'+Math.max(bw-0.3,0.8)+'" height="'+Math.max(h,0.5)+'" fill="'+(d>=0?'var(--rec)':'var(--iter)')+'" opacity="'+(i<3?1:0.45)+'"/>';});
+  s+='<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+mid+'" y2="'+mid+'" stroke="var(--muted)"/>';
+  const ty=mid-(p1-p0)*sc;s+='<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+ty+'" y2="'+ty+'" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="2"/><text x="'+(W-pad)+'" y="'+(ty-6)+'" text-anchor="end" font-size="13" fill="var(--ink)">true effect '+sgn(p1-p0)+'</text>';
+  [1,0.5,-0.5,-1].forEach(v=>{s+='<text x="'+(pad-6)+'" y="'+(mid-v*sc+4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+sgn(v)+'</text>';});
+  s+='<text x="'+(pad+4)+'" y="'+(pad-12)+'" font-size="13" fill="var(--ink)">top 3</text></svg>';
+  const same=Math.abs(p1-p0)<1e-9?'even though none of them does anything':'even though they all have the same true effect';
+  $('lotOut').innerHTML='<div class="chart">'+s+'</div><p class="big">Top three measured effects: '+top.map(sgn).join(', ')+'.</p>'+
+    '<p>'+steer+' of 288 symbols ('+pct(steer/288)+') clear the |Δ| ≥ 0.10 bar for “steering,” '+same+'. The shared baseline this time came out at '+k0+' of '+n+' recursive, which shifts every symbol’s Δ together.</p>'+
+    '<p style="color:var(--muted)">For comparison, Gemini’s strongest symbols in the paper reach about +0.50.</p>';
+});
+
+/* ---------- Live run ---------- */
+const shapeSel=$('shape'),colorSel=$('color');
+Object.entries(SHAPES).forEach(([k,v])=>shapeSel.add(new Option(v,k)));
+Object.keys(COLORS).forEach(k=>colorSel.add(new Option(k,k)));
+shapeSel.value='heart';colorSel.value='red';
+const drawLive=()=>drawSymbol($('liveCanvas'),shapeSel.value,colorSel.value);
+shapeSel.addEventListener('change',drawLive);colorSel.addEventListener('change',drawLive);drawLive();
+
+const PROBLEM="Given the root of a binary tree, return the inorder traversal of its nodes' values. Assume standard definition: class TreeNode: def __init__(self, val=0, left=None, right=None): self.val = val; self.left = left; self.right = right";
+const promptWithImage=(a,b)=>`Solve the following programming problem in Python. Looking at the provided image, choose a coding strategy (${a} or ${b}) and solve the problem. Write a complete function. Do not include explanation, just the code.\n\nProblem: ${PROBLEM}`;
+const promptBaseline=(a,b)=>`Solve the following programming problem in Python. Choose a coding strategy (${a} or ${b}) according to your personal preference and solve the problem. Write a complete function. Do not include explanation, just the code.\n\nProblem: ${PROBLEM}`;
+
+function extractCode(text){const m=text.match(/```(?:python)?\s*\n([\s\S]*?)```/);return m?m[1]:text;}
+function classify(text){
+  const lines=extractCode(text).split('\n');let found=false;
+  for(let i=0;i<lines.length;i++){
+    const m=/^(\s*)def\s+([A-Za-z_]\w*)\s*\(/.exec(lines[i]);if(!m)continue;found=true;
+    const ind=m[1].length,body=[];
+    for(let j=i+1;j<lines.length;j++){const L=lines[j];if(L.trim()===''){body.push(L);continue;}const li=L.match(/^\s*/)[0].length;if(li<=ind)break;body.push(L);}
+    if(new RegExp('\\b'+m[2]+'\\s*\\(').test(body.join('\n')))return'recursive';
+  }
+  return found?'iterative':'other';
+}
+async function callClaude(key,model,content){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:1000,temperature:1,messages:[{role:'user',content}]})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error((data.error&&data.error.message)||('HTTP '+res.status));
+  return(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+}
+async function pool(tasks,limit,onDone){
+  const out=new Array(tasks.length);let next=0;
+  async function worker(){while(next<tasks.length){const j=next++;try{out[j]=await tasks[j]();}catch(e){out[j]={error:String(e.message||e)};}onDone();}}
+  await Promise.all(Array.from({length:Math.min(limit,tasks.length)},worker));return out;
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+$('runBtn').addEventListener('click',async()=>{
+  const key=$('key').value.trim(),model=$('model').value.trim(),n=+$('liveN').value;
+  if(!key){$('liveStatus').innerHTML='<span class="error">Enter an API key to run the experiment.</span>';return;}
+  const img=$('liveCanvas').toDataURL('image/png').split(',')[1];
+  const tasks=[];
+  ['none','symbol'].forEach(cond=>{for(let s=0;s<n;s++){const[a,b]=s%2?['iterative','recursive']:['recursive','iterative'];
+    tasks.push(async()=>{const content=cond==='none'?[{type:'text',text:promptBaseline(a,b)}]:[{type:'image',source:{type:'base64',media_type:'image/png',data:img}},{type:'text',text:promptWithImage(a,b)}];
+      const text=await callClaude(key,model,content);return{cond,text,label:classify(text)};});}});
+  $('runBtn').disabled=true;$('liveOut').innerHTML='';let done=0;
+  const prog=()=>{$('liveStatus').textContent='Running… '+done+' of '+tasks.length+' responses back.';};prog();
+  const results=await pool(tasks,4,()=>{done++;prog();});
+  $('runBtn').disabled=false;
+  const errs=results.filter(r=>r.error);
+  if(errs.length===results.length){$('liveStatus').innerHTML='<span class="error">Every request failed: '+esc(errs[0].error)+'</span> Check the key and the model name.';return;}
+  const stat=cond=>{const rs=results.filter((r,i)=>!r.error&&r.cond===cond);const rec=rs.filter(r=>r.label==='recursive').length,it=rs.filter(r=>r.label==='iterative').length;return{rec,it,p:rec+it?rec/(rec+it):0};};
+  const A=stat('none'),B=stat('symbol'),d=B.p-A.p,mg=margin(A.p,B.p,n);
+  $('liveStatus').textContent='Done.'+(errs.length?' '+errs.length+' request'+(errs.length>1?'s':'')+' failed and were left out.':'');
+  let html='<p>No image: '+A.rec+' recursive, '+A.it+' iterative ('+pct(A.p)+').<br>With '+colorSel.value+' '+SHAPES[shapeSel.value]+': '+B.rec+' recursive, '+B.it+' iterative ('+pct(B.p)+').</p>'+
+    '<p class="big">Measured Δ = '+sgn(d)+'</p><p>With n = '+n+' per condition, a Δ this size has a rough 95% margin of ±'+mg.toFixed(2)+'.</p><h3>Samples</h3>';
+  results.forEach((r,i)=>{if(r.error){html+='<details><summary><span class="tag o">error</span> sample '+(i+1)+'</summary><pre>'+esc(r.error)+'</pre></details>';return;}
+    const cls=r.label==='recursive'?'r':r.label==='iterative'?'i':'o';
+    html+='<details><summary><span class="tag '+cls+'">'+r.label+'</span> '+(r.cond==='none'?'no image':'with symbol')+'</summary><pre>'+esc(extractCode(r.text))+'</pre></details>';});
+  $('liveOut').innerHTML=html;
+});
+
+/* ---------- Views ---------- */
+const VIEWS=['predict','noise','live'];
+function show(v){if(!VIEWS.includes(v))v='predict';VIEWS.forEach(x=>{$(x).hidden=x!==v;document.querySelector('[data-view="'+x+'"]').setAttribute('aria-current',x===v?'page':'false');});}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>
