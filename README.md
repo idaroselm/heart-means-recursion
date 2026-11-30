@@ -8,8 +8,8 @@ DS 5690 SOTA paper presentation. Paper: Tartaglini, Wu, Wiedemer, Wattenberg, Ki
 
 | Path | What it is |
 |---|---|
-| `slides/index.html` | The 15-minute talk as a web deck. Arrow keys move, **N** shows speaker notes and timings |
-| `interactive/index.html` | "Predict the Steering" game (no install, works on a phone) |
+| `slides/A Heart Means Recursion.pdf` | The 15-minute talk (the .pptx with speaker notes is in the same folder) |
+| `interactive/Interactive Component.html` | Interactive page: "Predict the Steering" game, noise lab, and optional live run (no install, works on a phone) |
 | `docs/mechanism.svg` | Diagram of how an image reaches the model's attention |
 | `docs/pseudocode.md` | Formal pseudocode for the measurement, the image pathway, and the communication game |
 | `code/steering_protocol.py` | Runnable version of the measurement step (`python3 code/steering_protocol.py`) |
