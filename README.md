@@ -36,6 +36,14 @@ Contribution, in three findings:
 
 **Controls.** Text captions of the symbol ("an image of a pink heart"), Gaussian noise images, and ImageNet photos.
 
+**How the image reaches the answer, in three steps.**
+
+1. *The picture becomes tokens.* The symbol is cut into small patches, and each patch becomes a vector, the same kind of thing a word becomes.
+2. *Those tokens sit in the prompt*, right next to the coding question.
+3. *Attention lets the question read the picture.* Attention is the only place the symbol can affect the answer, and order matters, as the placement result below shows.
+
+An analogy: a sticky note on the front of an exam. You read it before you see the questions, and it colors how you answer them.
+
 **Where it sits in the transformer we studied.** The paper tests behavior, not internals. The mechanism below is our framing, not the authors' finding:
 
 ```
@@ -79,7 +87,7 @@ Because image tokens sit in the same context as the coding prompt, every decoder
 
 ## 4. Question for the class
 
-The models rarely mention the symbol in their reasoning, and the symbols humans find intuitive differ from the ones that steer models. **What experiment would you run to find where in the network the heart's effect arises, and what result would convince you it is a real "meaning" rather than a statistical artifact of training data?**
+Agents that read screenshots and GUIs put logos, icons and ads in their context, and the paper shows a symbol can shift behavior without appearing in the model's reasoning. **Imagine an AI agent that reads screenshots to shop or answer email for you. What safeguard would you add, and how would you test that it works?**
 
 ## Interactive
 

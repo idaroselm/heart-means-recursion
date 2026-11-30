@@ -85,17 +85,21 @@ n = 20 sampled solutions per condition, labeled by a judge</pre>
 
 <section class="slide">
   <h2>How an image reaches the model</h2>
-  <img class="diagram" src="../docs/mechanism.svg" alt="Diagram: image to patches, vision encoder, projector, image tokens; prompt to text tokens; both feed decoder self-attention, then next-token logits.">
-  <p class="sub">Our framing, built on the transformer and LLaVA material from class. The paper tests behavior; why a heart works is explicitly future work.</p>
-  <p><b>Position matters (App. B.2.4):</b> image at the start steers most; in the middle, steering mostly disappears; at the end, different symbols steer. With causal attention, image tokens placed first cannot see the task text.</p>
-  <aside class="notes">4:30. Ida. Image tokens live in the same context as the prompt, so every layer's attention can read them. Placement: first means the image tokens are computed before the task exists; last means they can attend to it, and the steering symbols shift toward spirals and branching arrows. The authors hypothesize image representations may sit near task concepts. Pseudocode Algorithm 2. Hand over to Benardicta to run the game at about 6:00.</aside>
+  <ol>
+    <li><b>The picture becomes tokens.</b> The heart is cut into small patches, and each patch becomes a vector, the same kind of thing a word becomes.</li>
+    <li><b>Those tokens sit in the prompt</b>, right next to the coding question.</li>
+    <li><b>Attention lets the question read the picture.</b> Order matters: placed first, the heart is read before the question exists. Move it to the middle and steering mostly disappears; move it to the end and different shapes steer (App. B.2.4).</li>
+  </ol>
+  <img class="diagram" style="max-height:34vh" src="../docs/mechanism.svg" alt="Diagram: image to patches, vision encoder, projector, image tokens; prompt to text tokens; both feed decoder self-attention, then next-token logits.">
+  <p class="sub">Think of a sticky note on the front of an exam: you read it before you see the questions, and it colors how you answer. Our framing, built on the transformer and LLaVA material from class; the paper tests behavior, and why a heart works is future work. Full pseudocode: docs/pseudocode.md.</p>
+  <aside class="notes">4:30. Ida. Say the three steps in plain words first, then point at the diagram once. Step 3 is the key: attention is the only place the heart can touch the answer, and with causal attention, tokens placed first cannot look ahead at the task. That is why placement changes the effect; at the end, spirals and branching arrows start to steer instead. One more fact if asked: shuffling the pixels or rotating the shape weakens steering, so the model is responding to the shape itself. Details are in the repo (pseudocode Algorithm 2), not on the slide. Hand over to Benardicta at about 6:00.</aside>
 </section>
 
 <section class="slide">
   <h2>Your turn: predict the steering</h2>
   <iframe src="../interactive/index.html" title="Predict the Steering interactive"></iframe>
   <p><a class="btn" href="../interactive/index.html" target="_blank" rel="noopener">Open full screen</a> <span class="sub">Fallback: screenshots in docs/fallback/</span></p>
-  <aside class="notes">6:00 to 10:00. Benardicta runs it. Ask for a show of hands on each guess before revealing, or have the class vote on the slider. Surprise rounds: the noise and photo controls (0%), and Gemini's checkmark. If the iframe fails, open the page full screen or use docs/fallback screenshots.</aside>
+  <aside class="notes">6:00 to 10:00. Benardicta runs it. Have the class call out their guesses (mostly recursive or mostly iterative?), set the slider to the room's answer, then reveal. Surprise rounds: the noise and photo controls (0%), and Gemini's checkmark. If the iframe fails, open the page full screen or use docs/fallback screenshots.</aside>
 </section>
 
 <section class="slide">
@@ -128,8 +132,8 @@ n = 20 sampled solutions per condition, labeled by a judge</pre>
 <section class="slide">
   <h2>Where this leads, and a question for you</h2>
   <p>Agents that read screenshots and GUIs put logos, icons, and ads in context. A model may be nudged without any text instruction and without saying so.</p>
-  <div class="card"><b>Question:</b> The models rarely mention the symbol, and the symbols humans find intuitive differ from the ones that steer models. What experiment would you run to find <i>where</i> in the network a heart's effect arises, and what result would convince you it is real "meaning" and not a training-data artifact?</div>
-  <aside class="notes">13:00 to 15:00. Both. Take two or three answers. Ideas if the room is quiet: compare image-token attention when steering works vs. fails (the paper already varies placement); patch the image tokens' attention; vary the symbol's pixel statistics while preserving shape; test open-weight VLMs where activations are visible.</aside>
+  <div class="card"><b>Question:</b> Imagine an AI agent that reads screenshots to shop or answer email for you. A website's icons could nudge its choices without ever showing up in its reasoning. <i>What safeguard would you add, and how would you test that it works?</i></div>
+  <aside class="notes">13:00 to 15:00. Both. Take two or three answers. Ideas if the room is quiet: re-run the agent's decision with icons removed or swapped and compare (the paper's ΔP protocol as an audit); don't rely on reasoning traces alone, since the paper shows they miss the influence; place screenshots after the task instructions, since placement changes steering; crop or limit images to what the task needs. Follow-up to push reasoning: what would a passing test look like, and what would it cost in helpfulness?</aside>
 </section>
 
 <section class="slide">
