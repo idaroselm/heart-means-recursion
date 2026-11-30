@@ -91,7 +91,7 @@ Agents that read screenshots and GUIs put logos, icons and ads in their context,
 
 ## Interactive
 
-Open [`interactive/index.html`](interactive/index.html) in any browser (no install). Class predicts each model's recursion rate, then sees the paper's value. Fallback if projection fails: the screenshots in `docs/fallback/` show each round's reveal.
+Open [`Interactive Component`](https://idaroselm.github.io/heart-means-recursion/interactive/Interactive%20Component.html) in any browser (no install). Class predicts each model's recursion rate, then sees the paper's value. Fallback if projection fails: the screenshots in `docs/fallback/` show each round's reveal.
 
 ## References
 
